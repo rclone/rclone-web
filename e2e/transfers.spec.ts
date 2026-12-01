@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
@@ -132,11 +132,19 @@ test('long paths keep their beginning and filename as the table resizes', async 
 test.describe('copy to another folder', () => {
     let root = ''
 
+    const row = (page: Page, name: string) =>
+        page.locator('tbody tr').filter({ has: page.getByText(name, { exact: true }) })
+
     test.beforeAll(async () => {
         root = mkdtempSync(path.join(tmpdir(), 'rclone-web-e2e-'))
         mkdirSync(path.join(root, 'src/inbox'), { recursive: true })
         mkdirSync(path.join(root, 'dst/archive/2026'), { recursive: true })
         writeFileSync(path.join(root, 'src/inbox/report.txt'), 'report')
+        mkdirSync(path.join(root, 'src/batch/photos'), { recursive: true })
+        mkdirSync(path.join(root, 'dst/batch'), { recursive: true })
+        for (const name of ['a.txt', 'b.txt', 'c.txt', 'photos/photo.jpg']) {
+            writeFileSync(path.join(root, 'src/batch', name), name)
+        }
         for (const side of ['src', 'dst']) {
             await rcloneRC('/config/create', {
                 name: `test-transfer-${side}`,
@@ -169,5 +177,51 @@ test.describe('copy to another folder', () => {
         const table = page.locator('tbody')
         await expect(table.locator('[title$="archive/2026/report.txt"]')).toHaveCount(1)
         await expect(table.locator('[title$="inbox/report.txt"]')).toHaveCount(1)
+    })
+
+    test('copies the items added to the list', async ({ page }) => {
+        const { appUrl } = getTestEnv()
+        await page.goto(loginUrl())
+        await page.waitForURL(appUrl + '/')
+        await page.goto(appUrl + '/remotes/test-transfer-src?path=batch')
+
+        await page.getByRole('button', { name: 'Transfer a.txt' }).click()
+        await expect(row(page, 'a.txt').getByRole('button')).toHaveText('Remove from list')
+        await expect(row(page, 'b.txt').getByRole('button')).toHaveText('Add to list')
+
+        for (const name of ['b.txt', 'c.txt', 'photos']) {
+            await row(page, name).getByRole('button', { name: 'Add to list' }).click()
+        }
+        await row(page, 'c.txt').getByRole('button', { name: 'Remove from list' }).click()
+        await page.getByRole('button', { name: 'Remove b.txt from list' }).click()
+        await expect(row(page, 'b.txt').getByRole('button')).toHaveText('Add to list')
+
+        await page.getByRole('link', { name: 'test-transfer-dst', exact: true }).click()
+        await page.getByRole('button', { name: 'batch', exact: true }).click()
+        await page.getByRole('button', { name: 'Copy here' }).click()
+        await expect(page.getByRole('button', { name: 'Copy here' })).toHaveCount(0)
+
+        await expect
+            .poll(() =>
+                ['a.txt', 'b.txt', 'c.txt', 'photos/photo.jpg'].filter((name) =>
+                    existsSync(path.join(root, 'dst/batch', name))
+                )
+            )
+            .toEqual(['a.txt', 'photos/photo.jpg'])
+    })
+
+    test('cancel leads back to the folder where the transfer started', async ({ page }) => {
+        const { appUrl } = getTestEnv()
+        await page.goto(loginUrl())
+        await page.waitForURL(appUrl + '/')
+        await page.goto(appUrl + '/remotes/test-transfer-src?path=batch')
+
+        await page.getByRole('button', { name: 'Transfer a.txt' }).click()
+        await page.getByRole('button', { name: 'photos', exact: true }).click()
+        await row(page, 'photo.jpg').getByRole('button', { name: 'Add to list' }).click()
+        await page.getByRole('button', { name: 'Cancel transfer' }).click()
+        await page.getByRole('button', { name: 'Back to source' }).click()
+
+        await expect(page).toHaveURL(/\/remotes\/test-transfer-src\?path=batch$/)
     })
 })

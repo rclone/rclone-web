@@ -277,6 +277,7 @@ function SortableTableHead({
 
 type TransferMode = 'copy' | 'move'
 type TransferSource = { fs: string; path: string; name: string; isDir: boolean }
+type TransferResult = { source: TransferSource; error?: string }
 
 function getTransferKey(source: TransferSource): string {
     return JSON.stringify([source.fs, source.path])
@@ -795,7 +796,18 @@ export function RemotesDetailsPage() {
             dstCurrentPath: string
             mode: TransferMode
         }) =>
-            Promise.all(sources.map((source) => transferItem(source, dstFs, dstCurrentPath, mode))),
+            Promise.all(
+                sources.map((source) =>
+                    transferItem(source, dstFs, dstCurrentPath, mode).then(
+                        (): TransferResult => ({ source }),
+                        (error: unknown): TransferResult => ({
+                            source,
+                            error:
+                                error instanceof Error ? error.message : t('common.unknownError'),
+                        })
+                    )
+                )
+            ),
     })
 
     // --- Memos ---
@@ -1010,39 +1022,45 @@ export function RemotesDetailsPage() {
                     mode,
                 },
                 {
-                    onSuccess: () => {
-                        setTransferSources([])
+                    onSuccess: (results) => {
+                        const started = results
+                            .filter((result) => !result.error)
+                            .map((result) => result.source)
+                        const failed = results.filter((result) => result.error)
+                        // Failed items stay in the list, so they can be tried again.
+                        setTransferSources(failed.map((result) => result.source))
 
-                        toast(
-                            mode === 'copy'
-                                ? t('remotesDetails.copyStarted')
-                                : t('remotesDetails.moveStarted'),
-                            {
-                                position: 'bottom-left',
-                                action: backToSourceHref
-                                    ? {
-                                          label: t('remotesDetails.backToSource'),
-                                          onClick: () => navigate(backToSourceHref),
-                                      }
-                                    : undefined,
-                                cancel: {
-                                    label: t('remotesDetails.viewTransfers'),
-                                    onClick: () => navigate('/transfers'),
-                                },
-                            }
-                        )
+                        if (started.length > 0) {
+                            toast(
+                                mode === 'copy'
+                                    ? t('remotesDetails.copyStarted')
+                                    : t('remotesDetails.moveStarted'),
+                                {
+                                    position: 'bottom-left',
+                                    action: backToSourceHref
+                                        ? {
+                                              label: t('remotesDetails.backToSource'),
+                                              onClick: () => navigate(backToSourceHref),
+                                          }
+                                        : undefined,
+                                    cancel: {
+                                        label: t('remotesDetails.viewTransfers'),
+                                        onClick: () => navigate('/transfers'),
+                                    },
+                                }
+                            )
+                            queryClient.invalidateQueries({ queryKey: ['jobs'] })
+                        }
 
-                        queryClient.invalidateQueries({ queryKey: ['jobs'] })
-                    },
-                    onError: (error) => {
-                        toast.error(
-                            t('remotesDetails.transferError', {
-                                message:
-                                    error instanceof Error
-                                        ? error.message
-                                        : t('common.unknownError'),
-                            })
-                        )
+                        if (failed.length > 0) {
+                            toast.error(
+                                t('remotesDetails.transferError', {
+                                    message: failed
+                                        .map((result) => `${result.source.name}: ${result.error}`)
+                                        .join(', '),
+                                })
+                            )
+                        }
                     },
                 }
             )

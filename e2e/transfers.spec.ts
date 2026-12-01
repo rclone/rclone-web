@@ -145,6 +145,11 @@ test.describe('copy to another folder', () => {
         for (const name of ['a.txt', 'b.txt', 'c.txt', 'photos/photo.jpg']) {
             writeFileSync(path.join(root, 'src/batch', name), name)
         }
+        mkdirSync(path.join(root, 'src/partial'), { recursive: true })
+        mkdirSync(path.join(root, 'dst/partial'), { recursive: true })
+        for (const name of ['kept.txt', 'gone.txt']) {
+            writeFileSync(path.join(root, 'src/partial', name), name)
+        }
         for (const side of ['src', 'dst']) {
             await rcloneRC('/config/create', {
                 name: `test-transfer-${side}`,
@@ -208,6 +213,26 @@ test.describe('copy to another folder', () => {
                 )
             )
             .toEqual(['a.txt', 'photos/photo.jpg'])
+    })
+
+    test('keeps the items that fail in the list', async ({ page }) => {
+        const { appUrl } = getTestEnv()
+        await page.goto(loginUrl())
+        await page.waitForURL(appUrl + '/')
+        await page.goto(appUrl + '/remotes/test-transfer-src?path=partial')
+
+        await page.getByRole('button', { name: 'Transfer kept.txt' }).click()
+        await row(page, 'gone.txt').getByRole('button', { name: 'Add to list' }).click()
+        rmSync(path.join(root, 'src/partial/gone.txt'))
+
+        await page.getByRole('link', { name: 'test-transfer-dst', exact: true }).click()
+        await page.getByRole('button', { name: 'partial', exact: true }).click()
+        await page.getByRole('button', { name: 'Copy here' }).click()
+
+        await expect(page.getByRole('button', { name: 'Remove kept.txt from list' })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Remove gone.txt from list' })).toBeVisible()
+        await expect(page.getByText(/^Transfer failed: gone\.txt: /)).toBeVisible()
+        await expect.poll(() => existsSync(path.join(root, 'dst/partial/kept.txt'))).toBe(true)
     })
 
     test('cancel leads back to the folder where the transfer started', async ({ page }) => {

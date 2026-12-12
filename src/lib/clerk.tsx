@@ -33,7 +33,10 @@ const LazyClerkControls = publishableKey
                               <m.SignInButton mode="modal" />
                           </m.Show>
                           <m.Show when="signed-in">
-                              <m.UserButton />
+                              <>
+                                  <m.OrganizationSwitcher hidePersonal />
+                                  <m.UserButton />
+                              </>
                           </m.Show>
                       </>
                   )

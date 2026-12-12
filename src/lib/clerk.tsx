@@ -112,12 +112,24 @@ const LazyClerkGate = publishableKey
                   onLoaded: () => void
               }) => {
                   const auth = m.useAuth()
+                  const orgList = m.useOrganizationList({ userMemberships: {} })
 
                   useEffect(() => {
                       if (auth.isLoaded) {
                           onLoaded()
                       }
                   }, [auth.isLoaded, onLoaded])
+
+                  const soleOrgId =
+                      orgList.isLoaded && orgList.userMemberships?.data?.length === 1
+                          ? orgList.userMemberships.data[0].organization.id
+                          : undefined
+
+                  useEffect(() => {
+                      if (auth.isLoaded && auth.isSignedIn && soleOrgId) {
+                          void orgList.setActive?.({ organization: soleOrgId })
+                      }
+                  }, [auth.isLoaded, auth.isSignedIn, soleOrgId, orgList.setActive])
 
                   if (!auth.isLoaded) {
                       return null

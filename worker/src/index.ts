@@ -3,10 +3,31 @@ type Env = {
     RC_USER: string
     RC_PASS: string
     CLERK_ALLOWED_USER_IDS?: string
+    CLERK_READER_USER_IDS?: string
 }
 
-const ADMIN_PATHS =
-    /^\/(config\/(dump|create|update|delete|setpath)|core\/command|operations\/(deletefile|purge|delete))$/
+const ADMIN_ONLY_PATHS = /^\/(config\/(dump|delete|setpath)|core\/command|operations\/purge)$/
+
+const READ_PREFIXES = [
+    '/core/version',
+    '/core/stats',
+    '/core/transferred',
+    '/core/disks',
+    '/config/listremotes',
+    '/config/providers',
+    '/config/get',
+    '/operations/list',
+    '/operations/stat',
+    '/mount/listmounts',
+    '/serve/list',
+]
+
+function parseIdList(value: string | undefined): string[] {
+    return (value || '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+}
 
 const CLERK_ISS = 'https://clerk.open-box.space'
 const JWKS_URL = `${CLERK_ISS}/.well-known/jwks.json`
@@ -150,16 +171,30 @@ export default {
             return jsonError(401, 'invalid_token', origin)
         }
 
-        const allowedUserIds = (env.CLERK_ALLOWED_USER_IDS || '')
-            .split(',')
-            .map((id) => id.trim())
-            .filter(Boolean)
-        if (allowedUserIds.length > 0 && !allowedUserIds.includes(String(payload.sub))) {
+        const sub = String(payload.sub ?? '')
+        const orgRole = typeof payload.org_role === 'string' ? payload.org_role : null
+        const isAdmin =
+            parseIdList(env.CLERK_ALLOWED_USER_IDS).includes(sub) ||
+            orgRole === 'admin' ||
+            orgRole === 'org:admin'
+        const isReader =
+            !isAdmin &&
+            (parseIdList(env.CLERK_READER_USER_IDS).includes(sub) ||
+                (orgRole?.includes('read') ?? false))
+
+        if (!isAdmin && !orgRole && !isReader) {
             return jsonError(403, 'forbidden', origin)
         }
 
         const normalizedPath = url.pathname.replace(/\/+$/, '') || '/'
-        if (ADMIN_PATHS.test(normalizedPath)) {
+        if (isReader) {
+            const readable = READ_PREFIXES.some(
+                (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
+            )
+            if (!readable) {
+                return jsonError(403, 'forbidden', origin)
+            }
+        } else if (!isAdmin && ADMIN_ONLY_PATHS.test(normalizedPath)) {
             return jsonError(403, 'forbidden', origin)
         }
 

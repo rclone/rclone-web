@@ -1,5 +1,6 @@
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet, useRouteError } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
+import { useT } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { ClerkCallbackPage, ClerkSignUpPage } from '@/pages/ClerkAuth'
 import { DashboardPage } from '@/pages/Dashboard'
@@ -49,21 +50,48 @@ function LoginGate() {
     return <LoginPage />
 }
 
+function RouteError() {
+    const t = useT()
+    const error = useRouteError()
+    const status =
+        typeof error === 'object' && error !== null && 'status' in error
+            ? String((error as { status?: unknown }).status)
+            : ''
+
+    return (
+        <div className="flex min-h-dvh items-center justify-center bg-background px-4">
+            <div className="w-full max-w-sm text-center">
+                <h1 className="text-lg font-semibold">{t('app.routeErrorTitle')}</h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                    {status === '404' ? t('app.routeError404') : t('app.routeErrorBody')}
+                </p>
+                <a className="mt-4 inline-block text-sm font-medium underline" href="/">
+                    {t('app.routeErrorHome')}
+                </a>
+            </div>
+        </div>
+    )
+}
+
 export const router = createBrowserRouter([
     {
-        path: '/login',
+        path: '/login/*',
         element: <LoginGate />,
+        errorElement: <RouteError />,
     },
     {
-        path: '/signup',
+        path: '/signup/*',
         element: <ClerkSignUpPage />,
+        errorElement: <RouteError />,
     },
     {
         path: '/api/auth/callback',
         element: <ClerkCallbackPage />,
+        errorElement: <RouteError />,
     },
     {
         element: <AuthGate />,
+        errorElement: <RouteError />,
         children: [
             {
                 path: '/',

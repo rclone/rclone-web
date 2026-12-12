@@ -134,3 +134,7 @@ See `INFRASTRUCTURE_AUDIT.md` for the dated inventory against the multi-project 
 - `scripts/health-check.sh` — landing/app/API/RC reachability checks (RC 401 = healthy; 530 = tunnel origin down).
 - `scripts/backup-open-box.sh` — snapshot runtime config + wiring files with checksums to `master-backups-os/open-box/<stamp>/` (`--dry-run` supported).
 - `scripts/backup-janitor.sh` — retention enforcement, dry-run by default; auto-delete requires the proposed retention policy to be approved (`OPENBOX_JANITOR_APPROVED=1`).
+
+## Cloudflare Artifacts mirror
+
+Artifacts repo `default/open-box` (namespace preserved as created; remote `https://c0e6bd9a7249856cb8497e7fe340e7ce.artifacts.cloudflare.net/git/default/open-box.git`) mirrors GitHub `main` and release tags. Use `scripts/artifacts-sync.sh verify|push|fetch`; it authenticates with a Bearer token via `http.extraHeader` from `~/.config/open-box/artifacts-token` (mode 600, backed up with the runtime config) and never puts the token in the remote URL. Renew the token before expiry (current: 2027-03-13 PHT) with `wrangler artifacts repos issue-token open-box --namespace default --scope write --ttl 7776000`, then store the new plaintext in the token file.

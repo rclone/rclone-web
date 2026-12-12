@@ -34,7 +34,8 @@ Other projects in the account are out of scope and untouched.
 | Worker (API) | `open-box-api-worker` | `{project}-api-worker` | `api.open-box.space` |
 | R2 | `open-box-os` | `{project}-os` | Exists, empty; no consumer yet (B2 is the storage backend) |
 | R2 (backups) | `master-backups-os` | central | `open-box/` prefix in use (see Backups) |
-| KV / D1 / Analytics Engine / Artifacts | — | `open-box-wk` / `-db` / `-ae` / `-af` | NOT REQUIRED: no feature consumes them; not created |
+| KV / D1 / Analytics Engine | — | `open-box-wk` / `-db` / `-ae` | NOT REQUIRED: no feature consumes them; not created |
+| Artifacts | namespace `default`, repo `open-box` | `{project}-af` (logical) | Adopted 2026-12-13 as-is (existing identifiers preserved; no duplicate namespace created). Remote `https://c0e6bd9a7249856cb8497e7fe340e7ce.artifacts.cloudflare.net/git/default/open-box.git`, mirror verified at `e558dfe` |
 | Secrets Store | `default_secrets_store` | `master-ss` (logical) | Account store; preserved as-is, no rename. Open-Box workers use script secrets |
 
 DNS (10 records): apex + `api` + `app` proxied; `rc` CNAME to the
@@ -71,6 +72,13 @@ DNS (10 records): apex + `api` + `app` proxied; `rc` CNAME to the
   `b2-android` with bucket-scoped keys; listings verified.
 - Rclone UI desktop MCP on the maintainer machine (`127.0.0.1:5590`) —
   local only, no cloud MCP endpoint for the web app (NOT REQUIRED).
+- Cloudflare Artifacts repo `default/open-box` mirrors GitHub `main` + tags.
+  Auth: Bearer token via `http.extraHeader` (`scripts/artifacts-sync.sh`);
+  token lives only in `~/.config/open-box/artifacts-token` (mode 600, included
+  in backups). A 90-day write token was minted 2026-12-13 (expires
+  2027-03-13 PHT; renew with `wrangler artifacts repos issue-token`). The
+  initial 24-hour token shared in chat expires 2026-12-14 05:11 PHT and is
+  not used.
 
 ## Backups
 

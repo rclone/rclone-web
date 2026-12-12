@@ -31,6 +31,8 @@ mkdir -p "$STAGE/runtime" "$STAGE/repo/worker" "$STAGE/repo/landing" "$STAGE/rep
 # Runtime state (contains secrets; private bucket only).
 cp "$RUNTIME_DIR/rclone.conf" "$STAGE/runtime/rclone.conf"
 cp "$RUNTIME_DIR/runtime.env" "$STAGE/runtime/runtime.env"
+# Cloudflare Artifacts repo token (present after artifacts setup; optional).
+[ -f "$RUNTIME_DIR/artifacts-token" ] && cp "$RUNTIME_DIR/artifacts-token" "$STAGE/runtime/artifacts-token"
 
 # Wiring files (no secret values; worker secrets are not retrievable via API).
 cp "$REPO_DIR/worker/wrangler.jsonc" "$STAGE/repo/worker/"

@@ -3,6 +3,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useT } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { ClerkCallbackPage, ClerkSignUpPage } from '@/pages/ClerkAuth'
+import { ComparePage } from '@/pages/Compare'
 import { DashboardPage } from '@/pages/Dashboard'
 import { LoginPage } from '@/pages/Login'
 import { MountsPage } from '@/pages/Mounts'
@@ -99,6 +100,7 @@ export const router = createBrowserRouter([
                 children: [
                     { index: true, element: <DashboardPage /> },
                     { path: 'remotes', element: <RemotesPage /> },
+                    { path: 'compare', element: <ComparePage /> },
                     { path: 'remotes/new', element: <RemotesNewPage /> },
                     { path: 'remotes/:remoteName', element: <RemotesDetailsPage /> },
                     { path: 'local', element: <RemotesDetailsPage /> },

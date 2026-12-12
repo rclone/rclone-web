@@ -116,3 +116,7 @@ The current RC runtime runs on the maintainer Mac and stops when it sleeps or go
 - Render / Koyeb free containers: quick to deploy, but free plans have no persistent disk, so remote configuration resets on redeploy unless you back it up and restore it.
 
 After moving hosts, rotate nothing by default: tunnel token and RC credentials move with the host config. Update this file and the tunnel ingress only.
+
+## Adopted Rclone UI features
+
+The web app adopts the unified features that fit a browser deployment: two-folder Compare (top-level differences by name and size), shareable public links from the file browser (`operations/publiclink`, provider permitting), plus the existing Commander-style explorer, Copy/Move/Sync/Bisync with dry-run previews, mounts, serves and transfer history. Desktop-only Rclone UI features — background schedules/watchers, templates gallery, notifications, menu-bar mode and the phone tunnel — remain in the official desktop/mobile apps linked from the landing page; the desktop app's local MCP server is connected to the maintainer agent separately. Android is distributed via Google Play; official GitHub releases contain no APK asset to mirror.

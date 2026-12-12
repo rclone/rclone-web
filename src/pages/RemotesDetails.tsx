@@ -20,6 +20,7 @@ import {
     PencilIcon,
     SearchIcon,
     SendIcon,
+    Share2Icon,
     TrashIcon,
     UploadIcon,
     UsbIcon,
@@ -670,6 +671,41 @@ export function RemotesDetailsPage() {
             )
         },
     })
+
+    const shareMutation = useMutation({
+        mutationFn: async ({ fs, remote }: { fs: string; remote: string }) => {
+            return rclone('/operations/publiclink', { body: { fs, remote } })
+        },
+        onSuccess: async (data) => {
+            const link = data.url
+            let copied = true
+            try {
+                await navigator.clipboard.writeText(link)
+            } catch {
+                copied = false
+            }
+            if (copied) {
+                toast.success(t('remotesDetails.shareLinkCreated'), { description: link })
+            } else {
+                window.prompt(t('remotesDetails.shareLink'), link)
+            }
+        },
+        onError: (error) => {
+            toast.error(
+                t('remotesDetails.shareLinkError', {
+                    message: error instanceof Error ? error.message : t('common.unknownError'),
+                })
+            )
+        },
+    })
+
+    const handleShare = useCallback(
+        (item: ListItem) => {
+            const itemPath = [currentPath, item.Name].filter(Boolean).join('/')
+            shareMutation.mutate({ fs: currentFs, remote: itemPath })
+        },
+        [currentPath, currentFs, shareMutation.mutate]
+    )
 
     const uploadMutation = useMutation({
         mutationFn: async ({
@@ -1683,6 +1719,33 @@ export function RemotesDetailsPage() {
                                                                                 : t(
                                                                                       'remotesDetails.download'
                                                                                   )}
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger
+                                                                            render={
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    variant="ghost"
+                                                                                    size="icon-xs"
+                                                                                    aria-label={`Share ${item.Name}`}
+                                                                                    disabled={
+                                                                                        isMutating
+                                                                                    }
+                                                                                    onClick={() =>
+                                                                                        handleShare(
+                                                                                            item
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <Share2Icon className="size-3.5" />
+                                                                                </Button>
+                                                                            }
+                                                                        />
+                                                                        <TooltipContent>
+                                                                            {t(
+                                                                                'remotesDetails.shareLink'
+                                                                            )}
                                                                         </TooltipContent>
                                                                     </Tooltip>
                                                                     <Tooltip>

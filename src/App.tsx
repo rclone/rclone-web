@@ -15,6 +15,7 @@ import { updateCheckQueryOptions } from '@/rclone/update'
 
 const navItems: { key: TranslationKey; to: string; end?: boolean }[] = [
     { key: 'nav.remotes', to: '/remotes', end: true },
+    { key: 'nav.compare', to: '/compare' },
     { key: 'nav.mounts', to: '/mounts' },
     { key: 'nav.serves', to: '/serves' },
     { key: 'nav.transfers', to: '/transfers' },
@@ -24,6 +25,7 @@ const navItems: { key: TranslationKey; to: string; end?: boolean }[] = [
 const MESSAGES: readonly { path: string; key: TranslationKey }[] = [
     { path: '/', key: 'app.footerDashboard' },
     { path: '/remotes', key: 'app.footerRemotes' },
+    { path: '/compare', key: 'app.footerCompare' },
     { path: '/mounts', key: 'app.footerMounts' },
     { path: '/transfers', key: 'app.footerTransfers' },
     { path: '/serves', key: 'app.footerServes' },

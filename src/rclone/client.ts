@@ -59,7 +59,17 @@ function redirectToLogin() {
 export const clerkApiUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
 export const clerkMode = Boolean(clerkApiUrl && import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
 
+let clerkTokenGetter: (() => Promise<string | null>) | null = null
+
+export function setClerkTokenGetter(getter: (() => Promise<string | null>) | null) {
+    clerkTokenGetter = getter
+}
+
 export async function getClerkToken(): Promise<string | null> {
+    if (clerkTokenGetter) {
+        return clerkTokenGetter()
+    }
+
     const clerk = (
         window as unknown as {
             Clerk?: {
@@ -103,11 +113,13 @@ function createClient({ url, user, pass }: { url: string; user: string; pass: st
             baseUrl: url,
             fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
                 const token = await getClerkToken()
-                const headers = new Headers(init?.headers)
-                if (token) {
-                    headers.set('Authorization', `Bearer ${token}`)
+                const request = input instanceof Request ? input : new Request(input, init)
+                if (!token) {
+                    return fetch(request)
                 }
-                return fetch(input, { ...init, headers })
+                const headers = new Headers(request.headers)
+                headers.set('Authorization', `Bearer ${token}`)
+                return fetch(new Request(request, { headers }))
             },
         } as Parameters<typeof createRCDClient>[0])
     }

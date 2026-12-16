@@ -176,3 +176,12 @@ test('status Worker disables the unnecessary workers.dev subdomain but keeps its
         )
     )
 })
+
+test('status Worker does not consume an additional free-plan cron trigger', async () => {
+    const { readFileSync } = await import('node:fs')
+    const config = JSON.parse(
+        readFileSync(new URL('../../status-worker/wrangler.jsonc', import.meta.url), 'utf8')
+    )
+
+    assert.equal(config.triggers?.crons, undefined)
+})

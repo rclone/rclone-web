@@ -185,7 +185,7 @@ Cloudflare storage resources:
 
 R2 is the object/file backup store and supports project prefixes. KV has flat keys, not folders; D1 has tables, not folders. A separate master-backups-wk or master-backups-db is not required for the central backup layout and should only be added if a real backup-indexing consumer is introduced.
 
-Run scripts/validate-agent-readiness.sh after deployment. The status Worker runs scheduled checks every five minutes and retains 30 days of status history.
+Run scripts/validate-agent-readiness.sh after deployment. The status Worker refreshes checks on API/page requests, uses a 90-second KV snapshot cache, and retains 30 days of status history. The public status page polls every 60 seconds while open. No Cron Trigger is configured because the Cloudflare Free account has reached its five-trigger quota.
 
 
 ## Clerk JWT verification compatibility (2026-12-16)

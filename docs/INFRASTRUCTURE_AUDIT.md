@@ -154,7 +154,7 @@ gaps.
 | mcp.open-box.space | Clerk-protected MCP | open-box-mcp | Existing route and authentication preserved |
 | hooks.open-box.space | Webhook ingress | open-box-hooks-worker | Reserved, health endpoint only; no provider handlers or secrets configured |
 | docs.open-box.space | Curated public documentation | open-box-docs-worker | New static documentation Worker |
-| status.open-box.space | Public status and history | open-box-status-worker | New scheduled monitoring Worker |
+| status.open-box.space | Public status and history | open-box-status-worker | Request-driven monitoring; no additional Cron Trigger |
 
 ### Storage and observability
 
@@ -210,7 +210,7 @@ This section supersedes earlier acceptance rows where the inventory has changed.
 ### Acceptance remaining
 
 1. Finish PR #36 CI and obtain explicit merge authorization for its current head.
-2. Deploy docs, hooks, and status Workers; verify generated DNS records, TLS, health endpoints, scheduled checks, and D1/Analytics writes.
+2. Deploy docs, hooks, and status Workers; verify generated DNS records, TLS, health endpoints, request-driven checks, and D1/Analytics writes.
 3. Complete browser sign-in and one authenticated API/MCP operation.
 4. Complete the first private R2 backup upload and verify object keys, sizes, and checksums.
 5. Keep retention deletion disabled until the owner approves the retention policy.

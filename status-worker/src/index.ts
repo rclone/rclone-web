@@ -103,7 +103,7 @@ async function checkService(
 }
 
 async function persistSnapshot(env: Env, snapshot: StatusSnapshot): Promise<void> {
-    // Keep the latest scheduled snapshot available across the five-minute cron interval.
+    // Keep the latest request-driven snapshot available while the 90-second KV cache is warm.
     // KV write throttling is a cache failure, not a reason to fail the public status response.
     await env.STATUS_CACHE.put('latest', JSON.stringify(snapshot), { expirationTtl: 600 }).catch(
         () => undefined

@@ -42,9 +42,9 @@ const SERVICES = [
     },
     {
         service: 'mcp',
-        url: 'https://mcp.open-box.space/mcp',
-        expected: [200, 401, 405],
-        note: '401 or 405 is expected without an authenticated MCP client',
+        url: 'https://mcp.open-box.space/.well-known/oauth-protected-resource/mcp',
+        expected: [200],
+        note: 'Public MCP protected-resource metadata endpoint',
     },
     {
         service: 'hooks',

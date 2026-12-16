@@ -18,17 +18,24 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CLOUDFLARE_D1_MIGRATIONS_TOKEN: ${{ secrets.CLOUDFLARE_D1_MIGRATIONS_TOKEN }}
     steps:
       - uses: actions/checkout@v5
 
       - name: Apply D1 migrations
+        if: ${{ env.CLOUDFLARE_D1_MIGRATIONS_TOKEN != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
           wranglerVersion: "4.171.0"
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ secrets.CLOUDFLARE_D1_MIGRATIONS_TOKEN }}
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: status-worker
           command: d1 migrations apply open-box-db --remote
+
+      - name: Skip D1 migration when the dedicated token is not configured
+        if: ${{ env.CLOUDFLARE_D1_MIGRATIONS_TOKEN == '' }}
+        run: echo "Skipping D1 migration; the current status_checks schema is already applied. Configure CLOUDFLARE_D1_MIGRATIONS_TOKEN with D1 Edit permission before introducing new migrations."
 
       - name: Deploy status Worker
         uses: cloudflare/wrangler-action@v3

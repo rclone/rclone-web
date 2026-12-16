@@ -162,3 +162,17 @@ test('backup janitor parses multiline JSON from both R2 listing responses', asyn
         rmSync(root, { recursive: true, force: true })
     }
 })
+
+test('status Worker disables the unnecessary workers.dev subdomain but keeps its custom domain', async () => {
+    const { readFileSync } = await import('node:fs')
+    const config = JSON.parse(
+        readFileSync(new URL('../../status-worker/wrangler.jsonc', import.meta.url), 'utf8')
+    )
+
+    assert.equal(config.workers_dev, false)
+    assert.ok(
+        config.routes.some(
+            (route) => route.pattern === 'status.open-box.space' && route.custom_domain === true
+        )
+    )
+})

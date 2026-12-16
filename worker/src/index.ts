@@ -1,3 +1,5 @@
+import { OPENAPI_SPEC } from './openapi'
+
 type Env = {
     RC_ORIGIN?: string
     RC_USER: string
@@ -147,6 +149,17 @@ export default {
 
         if (request.method === 'OPTIONS') {
             return new Response(null, { status: 204, headers: corsHeaders(origin) })
+        }
+
+        if (url.pathname === '/openapi.json') {
+            return new Response(JSON.stringify(OPENAPI_SPEC), {
+                headers: {
+                    'Content-Type': 'application/vnd.oai.openapi+json;version=3.1.0',
+                    'Cache-Control': 'public, max-age=3600',
+                    'X-Content-Type-Options': 'nosniff',
+                    ...corsHeaders(origin),
+                },
+            })
         }
 
         if (url.pathname === '/healthz') {

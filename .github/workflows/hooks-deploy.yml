@@ -1,0 +1,31 @@
+name: Hooks Worker deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hooks-worker/**"
+      - ".github/workflows/hooks-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-box-hooks-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Deploy webhook ingress Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4.171.0"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: hooks-worker
+          command: deploy

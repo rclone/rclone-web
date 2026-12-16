@@ -2,15 +2,28 @@
     "$schema": "../node_modules/wrangler/config-schema.json",
     "name": "open-box-landing-worker",
     "account_id": "c0e6bd9a7249856cb8497e7fe340e7ce",
+    "main": "src/index.ts",
     "compatibility_date": "2025-09-01",
     "workers_dev": true,
     "assets": {
-        "directory": "./public"
+        "directory": "./public",
+        "binding": "ASSETS",
+        "run_worker_first": true
     },
     "routes": [
         {
             "pattern": "open-box.space",
             "custom_domain": true
         }
-    ]
+    ],
+    "observability": {
+        "enabled": true,
+        "logs": {
+            "enabled": true,
+            "invocation_logs": true
+        },
+        "traces": {
+            "enabled": true
+        }
+    }
 }

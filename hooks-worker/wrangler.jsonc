@@ -1,0 +1,24 @@
+{
+    "$schema": "../node_modules/wrangler/config-schema.json",
+    "name": "open-box-hooks-worker",
+    "account_id": "c0e6bd9a7249856cb8497e7fe340e7ce",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-12-15",
+    "workers_dev": true,
+    "routes": [
+        {
+            "pattern": "hooks.open-box.space",
+            "custom_domain": true
+        }
+    ],
+    "observability": {
+        "enabled": true,
+        "logs": {
+            "enabled": true,
+            "invocation_logs": true
+        },
+        "traces": {
+            "enabled": true
+        }
+    }
+}

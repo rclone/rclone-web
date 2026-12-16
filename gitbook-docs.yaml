@@ -14,7 +14,7 @@ site:
           path: overview
           default: true
           content:
-            directory: .
+            directory: ./overview
         - type: space
           key: space-documentation
           title: Documentation

@@ -27,3 +27,6 @@ dist-ssr
 # E2E
 playwright-report
 test-results
+# Wrangler local state
+.wrangler/
+**/.wrangler/

@@ -1,9 +1,9 @@
 export function getTestEnv() {
     return {
-        rcUrl: 'http://127.0.0.1:5573',
+        rcUrl: 'http://127.0.0.1:5575',
         rcUser: 'test',
         rcPass: 'test',
-        appUrl: 'http://127.0.0.1:5572',
+        appUrl: 'http://127.0.0.1:5574',
     }
 }
 

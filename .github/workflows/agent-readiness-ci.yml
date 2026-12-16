@@ -1,0 +1,89 @@
+name: Open Box agent readiness CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "landing/**"
+      - "worker/**"
+      - "docs-worker/**"
+      - "hooks-worker/**"
+      - "status-worker/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+  push:
+    branches:
+      - "feat/open-box-agent-readiness"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-box-agent-readiness-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build application
+        run: npm run build
+
+      - name: Verify Clerk 3072-bit JWKS compatibility
+        run: node scripts/verify-clerk-jwks.mjs
+
+      - name: Validate shell scripts
+        run: |
+          bash -n scripts/backup-open-box.sh
+          bash -n scripts/backup-janitor.sh
+          bash -n scripts/validate-agent-readiness.sh
+
+      - name: Test Worker regression cases
+        run: node --experimental-strip-types --test scripts/tests/worker-regressions.test.mjs
+
+      - name: Test backup janitor multiline JSON handling
+        run: bash scripts/tests/backup-janitor-regression.sh
+
+      - name: Validate sitemap and crawler policy
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          ET.parse("landing/public/sitemap.xml")
+          robots = Path("landing/public/robots.txt").read_text()
+          for agent in ("GPTBot", "OAI-SearchBot", "Claude-Web", "Google-Extended"):
+              assert f"User-agent: {agent}" in robots, agent
+          assert "Sitemap: https://open-box.space/sitemap.xml" in robots
+          print("Sitemap XML and AI crawler policy validated.")
+          PY
+
+      - name: Dry-run landing Worker
+        run: npx --yes wrangler@4.171.0 deploy --dry-run --config landing/wrangler.jsonc
+
+      - name: Dry-run API Worker
+        run: npx --yes wrangler@4.171.0 deploy --dry-run --config worker/wrangler.jsonc
+
+      - name: Dry-run docs Worker
+        run: npx --yes wrangler@4.171.0 deploy --dry-run --config docs-worker/wrangler.jsonc
+
+      - name: Dry-run hooks Worker
+        run: npx --yes wrangler@4.171.0 deploy --dry-run --config hooks-worker/wrangler.jsonc
+
+      - name: Dry-run status Worker
+        run: npx --yes wrangler@4.171.0 deploy --dry-run --config status-worker/wrangler.jsonc

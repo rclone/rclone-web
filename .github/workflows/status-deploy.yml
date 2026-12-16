@@ -1,0 +1,40 @@
+name: Status Worker deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "status-worker/**"
+      - ".github/workflows/status-deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-box-status-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4.171.0"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: status-worker
+          command: d1 migrations apply open-box-db --remote
+
+      - name: Deploy status Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4.171.0"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: status-worker
+          command: deploy

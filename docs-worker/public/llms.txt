@@ -1,0 +1,26 @@
+# Open Box
+
+> A browser interface for rclone.
+
+Open Box lets users browse, copy, move, sync, mount, and serve files across supported rclone storage providers.
+
+## Product links
+
+- Website: https://open-box.space/
+- Application: https://app.open-box.space/
+- Documentation: https://docs.open-box.space/
+- Getting started: https://docs.open-box.space/getting-started.md
+- API reference: https://docs.open-box.space/api.md
+- API: https://api.open-box.space/
+- OpenAPI 3.1: https://api.open-box.space/openapi.json
+- API catalog: https://open-box.space/.well-known/api-catalog
+- Status: https://status.open-box.space/
+- Source: https://github.com/hillstreet-org/open-box
+
+## API and authentication
+
+The API health endpoint and OpenAPI document are public. Application operations require a valid Clerk session bearer token. Do not attempt to access protected API operations without an authorized user session.
+
+## Content and crawler policy
+
+The public website permits search indexing and reference use while disallowing model-training crawlers. See https://open-box.space/robots.txt.

@@ -1,5 +1,25 @@
 # Open Box deployment and runtime boundaries
 
+## Current verified topology (2026-12-16)
+
+This table is the current operating reference. Older deployment notes below are retained as historical context where explicitly dated.
+
+| Hostname | Current service | Verified state |
+| --- | --- | --- |
+| `open-box.space` | `open-box-landing-worker` | HTTP 200 |
+| `app.open-box.space` | Cloudflare Pages `open-box-app` | `/login` returns HTTP 200 |
+| `api.open-box.space` | `open-box-api-worker` | `/healthz` returns HTTP 200 |
+| `mcp.open-box.space` | `open-box-mcp` | Clerk-protected; unauthenticated request is challenged |
+| `rc.open-box.space` | Cloudflare Tunnel to the maintainer Mac | Unauthenticated request returns HTTP 401; runtime is Mac-hosted |
+| `docs.open-box.space` | `open-box-docs-worker` | Deployment pending PR #36 |
+| `hooks.open-box.space` | `open-box-hooks-worker` | Deployment pending PR #36; provider routes remain unconfigured |
+| `status.open-box.space` | `open-box-status-worker` | Deployment pending PR #36 |
+
+The local Rclone GUI and Cloudflare Tunnel LaunchAgents are currently loaded on the maintainer Mac. This makes the application usable while that Mac remains awake and online; it is not an always-on cloud runtime. Cloudflare Workers and Pages host the web/API entry points but do not provide persistent Rclone container compute or a durable Rclone configuration volume. Do not repurpose the existing Railway `open-box` service: its runtime is OpenList and its 50 GB volume belongs to that separate service.
+
+The current reviewed delivery PR is [#36](https://github.com/hillstreet-org/open-box/pull/36). The docs, hooks, and status Worker configurations and deployment workflows are in that PR and must not be described as live until the post-merge deployment and health checks succeed.
+
+
 ## Repository identity
 
 This repository is the HillStreet fork of `rclone/rclone-web`. It contains the Rclone Web browser interface. The application requires a running Rclone process; a static Cloudflare Worker or Pages deployment alone cannot provide the Rclone RC API or persistent local configuration.
@@ -37,7 +57,7 @@ A separate Rclone Web runtime must have its own persistent configuration volume 
 - `docker build -t open-box:rclone-web .`
 - Start only in a disposable test environment with temporary credentials and test data.
 
-## Cloudflare static frontend
+## Historical development Worker configuration (not the production app)
 
 The Vite frontend can be deployed as Cloudflare Worker static assets using `wrangler.jsonc`:
 
@@ -57,7 +77,7 @@ Cloudflare Workers Free can serve static assets, but it does not provide free pe
 The Dockerfile uses the official `rclone/rclone` image pinned to `1.76.1`. Update `RCLONE_VERSION` only after checking the official rclone changelog, release notes, and compatibility tests. Keep upstream rclone and `rclone/rclone-web` as canonical upstreams; HillStreet changes remain in this repository and are proposed through reviewed PRs.
 
 
-## Cloudflare Pages production site
+## Historical Pages deployment notes (superseded by the current topology above)
 
 Cloudflare Pages project `open-box` is connected to `hillstreet-org/open-box` on the `main` branch. Its production build uses `npm run build`, repository root `/`, and output directory `dist`. The custom domain is `open-box.space`, backed by a proxied CNAME to `open-box-2ek.pages.dev`.
 
@@ -65,7 +85,7 @@ Pages is the public static frontend host. It does not run Rclone, persist remote
 
 A successful GitHub CI build does not by itself prove that Pages has deployed. Verify the latest Pages deployment state, production URL, custom-domain HTTP validation, and TLS certificate before marking the site live.
 
-## Live wiring (verified 2026-12-12)
+## Historical live wiring baseline (verified 2026-12-12; superseded by the current topology above)
 
 - Pages production env: `VITE_RC_URL=https://rc.open-box.space` prefills the login RC URL (returning visitors keep a non-empty saved URL). `VITE_SENTRY_DSN` is the public Sentry client DSN for project `hillstreet/open-box`; the SDK chunk loads lazily only when it is set. Errors only, no tracing or replay.
 - The Pages project has no GitHub webhook installed. `.github/workflows/pages-deploy.yml` triggers the project deploy hook (`github-main`, branch `main`) on every push to `main`, using the `PAGES_DEPLOY_HOOK` repository secret. Deployments show trigger type `deploy_hook`.
@@ -138,3 +158,38 @@ See `INFRASTRUCTURE_AUDIT.md` for the dated inventory against the multi-project 
 ## Cloudflare Artifacts mirror
 
 Artifacts repo `default/open-box` (namespace preserved as created; remote `https://c0e6bd9a7249856cb8497e7fe340e7ce.artifacts.cloudflare.net/git/default/open-box.git`) mirrors GitHub `main` and release tags. Use `scripts/artifacts-sync.sh verify|push|fetch`; it authenticates with a Bearer token via `http.extraHeader` from `~/.config/open-box/artifacts-token` (mode 600, backed up with the runtime config) and never puts the token in the remote URL. Renew the token before expiry (current: 2027-03-13 PHT) with `wrangler artifacts repos issue-token open-box --namespace default --scope write --ttl 7776000`, then store the new plaintext in the token file.
+
+## Agent discovery, public documentation, hooks and status — PR #36 (not yet deployed)
+
+The public endpoint layout is:
+
+- open-box.space — public landing Worker open-box-landing-worker.
+- app.open-box.space — existing Cloudflare Pages project open-box-app.
+- api.open-box.space — authenticated API Worker open-box-api-worker; /healthz and /openapi.json are public.
+- mcp.open-box.space — existing Clerk-protected MCP service; preserve its authentication boundary.
+- hooks.open-box.space — planned webhook ingress Worker open-box-hooks-worker; not deployed yet. Provider routes will remain unavailable until provider-specific signature verification and secrets are configured.
+- docs.open-box.space — planned curated documentation Worker open-box-docs-worker; not deployed yet. Internal infrastructure audit files are excluded from the public docs assets.
+- status.open-box.space — planned public status Worker open-box-status-worker; not deployed yet. It will check the public site, app, API, MCP auth boundary, docs, hooks and rclone RC reachability.
+
+The landing Worker publishes robots.txt, sitemap.xml, /.well-known/api-catalog, and Markdown for requests with Accept: text/markdown. HTML remains the default. The homepage returns RFC 8288 Link headers for the API catalog, OpenAPI description, service documentation and agent reference index. These landing routes are live; the separate docs, hooks and status Workers await PR #36 deployment.
+
+Cloudflare storage resources:
+
+- R2 open-box-os — existing project storage bucket.
+- R2 master-backups-os — existing central backup bucket. New Open Box backups use the open-box-os/<UTC-stamp>/ prefix; the legacy open-box/<UTC-stamp>/ recovery point remains supported.
+- KV open-box-wk — status snapshot cache.
+- D1 open-box-db — status history only; no rclone credentials, remote configurations or Clerk secrets are stored here.
+- Analytics Engine dataset open-box-ae — created automatically when the status Worker writes its first metrics.
+- Artifacts namespace default, repository open-box — existing GitHub mirror, preserved without creating a duplicate.
+- Basin Catalog — existing active catalogs for open-box-os and master-backups-os, preserved.
+
+R2 is the object/file backup store and supports project prefixes. KV has flat keys, not folders; D1 has tables, not folders. A separate master-backups-wk or master-backups-db is not required for the central backup layout and should only be added if a real backup-indexing consumer is introduced.
+
+Run scripts/validate-agent-readiness.sh after deployment. The status Worker runs scheduled checks every five minutes and retains 30 days of status history.
+
+
+## Clerk JWT verification compatibility (2026-12-16)
+
+The browser application uses the Vite publishable-key variable. The API Worker verifies Clerk session JWTs by retrieving the Clerk instance JWKS and importing the selected RSA key through Web Crypto. The repository does not use a pinned jwtKey, CLERK_JWT_KEY, or @clerk/backend package, so the pinned-key SDK minimums do not apply. The installed browser SDK is @clerk/react 6.22.1.
+
+The API Worker deployment workflow runs scripts/verify-clerk-jwks.mjs before deployment. This checks the public Clerk JWKS, reports each RSA key ID, algorithm and modulus size, and confirms that Web Crypto can import the signing key. It does not read or print secret environment values.

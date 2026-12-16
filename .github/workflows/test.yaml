@@ -16,7 +16,7 @@ permissions:
   
 jobs:
   biome:
-    if: inputs.manual || (github.repository == 'rclone/rclone-web' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name))
+    if: inputs.manual || github.repository == 'hillstreet-org/open-box' || (github.repository == 'rclone/rclone-web' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name))
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -32,7 +32,7 @@ jobs:
         run: biome ci . --reporter=github
 
 #   codeql:
-#     if: inputs.manual || (github.repository == 'rclone/rclone-web' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name))
+#     if: inputs.manual || github.repository == 'hillstreet-org/open-box' || (github.repository == 'rclone/rclone-web' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name))
 #     runs-on: ubuntu-latest
 #     strategy:
 #       fail-fast: false
@@ -56,7 +56,7 @@ jobs:
 #           category: /language:${{ matrix.language }}
 
   e2e:
-    if: inputs.manual || (github.repository == 'rclone/rclone-web' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name))
+    if: inputs.manual || github.repository == 'hillstreet-org/open-box' || (github.repository == 'rclone/rclone-web' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.event.pull_request.base.repo.full_name))
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

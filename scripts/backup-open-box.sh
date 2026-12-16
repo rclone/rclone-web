@@ -3,7 +3,7 @@
 #
 # Captures the local rclone runtime config, Worker/Pages wiring files and a
 # checksum manifest, then uploads them to R2 bucket "master-backups-os"
-# under the "open-box/<UTC-stamp>/" prefix. The bucket is private (no public
+# under the "open-box-os/<UTC-stamp>/" prefix. The bucket is private (no public
 # domain); secret values travel file-to-file through wrangler and are never
 # printed. Run locally by a maintainer with wrangler authenticated.
 #
@@ -20,13 +20,13 @@ REPO_DIR="$(git rev-parse --show-toplevel)"
 RUNTIME_DIR="${OPENBOX_RUNTIME_DIR:-$HOME/.config/open-box}"
 BUCKET="${OPENBOX_BACKUP_BUCKET:-master-backups-os}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-PREFIX="open-box/$STAMP"
+PREFIX="open-box-os/$STAMP"
 
 STAGE="$(mktemp -d)"
 chmod 700 "$STAGE"
 trap 'rm -rf "$STAGE"' EXIT
 
-mkdir -p "$STAGE/runtime" "$STAGE/repo/worker" "$STAGE/repo/landing" "$STAGE/repo/.github/workflows"
+mkdir -p "$STAGE/runtime" "$STAGE/repo/worker" "$STAGE/repo/landing" "$STAGE/repo/docs-worker" "$STAGE/repo/hooks-worker" "$STAGE/repo/status-worker/migrations" "$STAGE/repo/.github/workflows"
 
 # Runtime state (contains secrets; private bucket only).
 cp "$RUNTIME_DIR/rclone.conf" "$STAGE/runtime/rclone.conf"
@@ -37,6 +37,10 @@ cp "$RUNTIME_DIR/runtime.env" "$STAGE/runtime/runtime.env"
 # Wiring files (no secret values; worker secrets are not retrievable via API).
 cp "$REPO_DIR/worker/wrangler.jsonc" "$STAGE/repo/worker/"
 cp "$REPO_DIR/landing/wrangler.jsonc" "$STAGE/repo/landing/"
+cp "$REPO_DIR/docs-worker/wrangler.jsonc" "$STAGE/repo/docs-worker/"
+cp "$REPO_DIR/hooks-worker/wrangler.jsonc" "$STAGE/repo/hooks-worker/"
+cp "$REPO_DIR/status-worker/wrangler.jsonc" "$STAGE/repo/status-worker/"
+cp "$REPO_DIR"/status-worker/migrations/* "$STAGE/repo/status-worker/migrations/"
 cp "$REPO_DIR"/.github/workflows/* "$STAGE/repo/.github/workflows/" 2>/dev/null || true
 
 {

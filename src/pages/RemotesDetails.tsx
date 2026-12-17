@@ -36,6 +36,7 @@ import {
     useSearchParams,
 } from 'react-router-dom'
 import { toast } from 'sonner'
+import { FilePreviewDialog, type PreviewFile } from '@/components/FilePreviewDialog'
 import { PageContent } from '@/components/PageContent'
 import { RefreshButton } from '@/components/RefreshButton'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -78,6 +79,7 @@ import { useT } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/ui'
 import rclone, { rcloneAsync } from '@/rclone/client'
+import { buildServeUrl } from '@/rclone/serve'
 import { fetchLocalUsage, fetchRemotesList, fetchRemoteUsage } from '@/rclone/usage'
 
 const IMAGE_EXTS = new Set([
@@ -193,13 +195,6 @@ function formatModTime(modTime: string | undefined): string {
     } catch {
         return '\u2014'
     }
-}
-
-function buildServeUrl(rcUrl: string, serveAddr: string): string {
-    const parsed = new URL(rcUrl.trim().replace(/\/+$/, ''))
-    const portMatch = serveAddr.match(/:(\d+)$/)
-    if (!portMatch) throw new Error('Could not parse serve address')
-    return `${parsed.protocol}//${parsed.hostname}:${portMatch[1]}`
 }
 
 type ListItem = {
@@ -492,6 +487,7 @@ export function RemotesDetailsPage() {
     const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
     const [sidebarSearch, setSidebarSearch] = useState('')
     const [sidebarCompact, setSidebarCompact] = useState(false)
+    const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null)
     const [transferSources, setTransferSources] = useState<TransferSource[]>([])
     // The folder where Transfer was pressed. Items added later do not change it.
     const [transferOrigin, setTransferOrigin] = useState<{ fs: string; dir: string } | null>(null)
@@ -1555,7 +1551,24 @@ export function RemotesDetailsPage() {
                                                                     </span>
                                                                 </button>
                                                             ) : (
-                                                                <div className="flex max-w-full items-center gap-3">
+                                                                <button
+                                                                    type="button"
+                                                                    className="flex max-w-full items-center gap-3 rounded-md px-1 py-1 pr-2.5 -translate-x-1 text-left transition-colors hover:bg-muted"
+                                                                    aria-label={`${t('remotesDetails.preview')} ${item.Name}`}
+                                                                    onClick={() =>
+                                                                        setPreviewFile({
+                                                                            fs: currentFs,
+                                                                            name: item.Name,
+                                                                            path: [
+                                                                                currentPath,
+                                                                                item.Name,
+                                                                            ]
+                                                                                .filter(Boolean)
+                                                                                .join('/'),
+                                                                            size: item.Size,
+                                                                        })
+                                                                    }
+                                                                >
                                                                     <span
                                                                         className={cn(
                                                                             'inline-flex size-10 shrink-0 items-center justify-center rounded-md',
@@ -1567,7 +1580,7 @@ export function RemotesDetailsPage() {
                                                                     <span className="truncate font-medium">
                                                                         {item.Name}
                                                                     </span>
-                                                                </div>
+                                                                </button>
                                                             )}
                                                         </TableCell>
 
@@ -1749,6 +1762,21 @@ export function RemotesDetailsPage() {
                     )}
                 </PageContent>
             </div>
+            <FilePreviewDialog
+                key={previewFile ? `${previewFile.fs}\0${previewFile.path}` : 'closed'}
+                file={previewFile}
+                onClose={() => setPreviewFile(null)}
+                onDownload={() => {
+                    if (previewFile) {
+                        downloadMutation.mutate({
+                            fs: previewFile.fs,
+                            name: previewFile.name,
+                            path: previewFile.path,
+                            isDir: false,
+                        })
+                    }
+                }}
+            />
         </section>
     )
 }

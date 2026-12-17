@@ -15,6 +15,7 @@ import { RemotesNewPage } from '@/pages/RemotesNew'
 import { ServesPage } from '@/pages/Serves'
 import { ServesNewPage } from '@/pages/ServesNew'
 import { SettingsPage } from '@/pages/Settings'
+import { clerkMode } from '@/rclone/client'
 import App from './App'
 import { TransfersPage } from './pages/Transfers'
 
@@ -30,7 +31,7 @@ function AuthGate() {
         )
     }
 
-    if (!url) {
+    if (!url && !clerkMode) {
         return <Navigate replace={true} to="/login" />
     }
 

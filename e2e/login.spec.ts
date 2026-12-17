@@ -8,6 +8,18 @@ test('logs in via URL params and redirects to dashboard', async ({ page }) => {
     await expect(page.getByRole('link', { name: 'Remotes' })).toBeVisible()
 })
 
+test('does not redirect a Clerk-authenticated app back to the rclone login', async ({ page }) => {
+    test.skip(
+        !process.env.VITE_API_URL || !process.env.VITE_CLERK_PUBLISHABLE_KEY,
+        'requires a build configured for Clerk authentication'
+    )
+
+    const { appUrl } = getTestEnv()
+    await page.goto(appUrl + '/')
+    await expect(page).not.toHaveURL(/\/login/)
+    await expect(page.getByRole('link', { name: 'Remotes' })).toBeVisible()
+})
+
 test('shows login form when no credentials provided', async ({ page }) => {
     const { appUrl } = getTestEnv()
     await page.goto(appUrl + '/login')

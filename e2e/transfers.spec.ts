@@ -107,7 +107,7 @@ test('stop sends the job id', async ({ page }) => {
     await expect.poll(() => stoppedJob).toBe(7)
 })
 
-test('long paths keep their beginning and filename as the table resizes', async ({ page }) => {
+test('long paths wrap in full instead of truncating', async ({ page }) => {
     const directory = 'Projects/Archive/2026/September/Originals/'
     const names = [
         directory + 'report-final.pdf',
@@ -117,33 +117,47 @@ test('long paths keep their beginning and filename as the table resizes', async 
     await mockRc(page, { transferring: names.map(running) })
     await page.goto(getTestEnv().appUrl + '/transfers')
 
-    const labels = names.map((name) =>
-        page.locator('tbody').getByTitle('Source:' + name, { exact: true })
-    )
-    const visible = labels.map((label) => label.locator('[aria-hidden="true"]'))
-    await expect(visible[0]).toHaveText(/^Source.*…report-final\.pdf$/)
-    await expect(visible[1]).toHaveText(/^Source.*….*ending\.tar\.gz$/)
-    await expect(visible[2]).toHaveText('Source:short.txt')
-
-    for (const label of labels) {
+    for (const name of names) {
+        const label = page.locator('tbody').getByTitle('Source:' + name, { exact: true })
+        await expect(label).toHaveText('Source:' + name)
         expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
             true
         )
     }
 
-    const narrow = await visible[1].textContent()
-    await page.setViewportSize({ width: 3000, height: 900 })
-    await expect(visible[1]).toHaveText(
-        /a-very-long-filename-with-many-details-and-a-distinctive-ending\.tar\.gz$/
-    )
-
-    await page.setViewportSize({ width: 1280, height: 720 })
-    await expect(visible[1]).toHaveText(narrow ?? '')
-
     await page.setViewportSize({ width: 390, height: 844 })
     expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true)
+})
+
+test('destination entered in the GUI is remembered, including the host', async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem(
+            'rclone-remembered-jobs',
+            JSON.stringify({
+                '7': {
+                    source: '/mnt/c/video_monanet',
+                    destination: ':sftp,host=10.200.200.16:/mnt/c/video_monanet',
+                    startedAt: Date.now(),
+                },
+            })
+        )
+    })
+    await mockRc(page, {
+        transferring: [
+            {
+                ...running('active.bin'),
+                srcFs: '/mnt/c/video_monanet',
+                dstFs: ':sftp{92xHB}:/mnt/c/video_monanet',
+            },
+        ],
+    })
+    await page.goto(getTestEnv().appUrl + '/transfers')
+
+    const row = page.locator('tbody tr').first()
+    await expect(row).toContainText(':sftp,host=10.200.200.16:/mnt/c/video_monanet/active.bin')
+    await expect(row).not.toContainText('92xHB')
 })
 
 test.describe('copy to another folder', () => {

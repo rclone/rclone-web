@@ -34,6 +34,52 @@ export function cleanFsLabel(fs: string) {
     return fs.replace(/^:?([\w.-]+)\{[^}]*\}:/, '$1:')
 }
 
+// The RC API does not report where a job was started from, and for
+// on-the-fly remotes (e.g. :sftp,host=example.com:/path) the stats only
+// carry an internal hash, never the host. So remember the source and
+// destination exactly as entered in this GUI, keyed by job id, and use
+// them to label the operation. Jobs started outside the GUI have no
+// remembered label and fall back to the cleaned stats paths.
+type RememberedJob = { source: string; destination: string; startedAt: number }
+
+const rememberedJobsKey = 'rclone-remembered-jobs'
+const rememberedJobsMaxAgeMs = 7 * 24 * 60 * 60 * 1000
+const rememberedJobsMaxEntries = 50
+
+function readRememberedJobs(): Record<string, RememberedJob> {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(rememberedJobsKey) ?? '{}')
+        return parsed && typeof parsed === 'object' ? (parsed as Record<string, RememberedJob>) : {}
+    } catch {
+        return {}
+    }
+}
+
+export function rememberJob(jobid: number, source: string, destination: string) {
+    try {
+        const now = Date.now()
+        const jobs = Object.fromEntries(
+            Object.entries(readRememberedJobs()).filter(
+                ([, job]) => now - job.startedAt < rememberedJobsMaxAgeMs
+            )
+        )
+        jobs[String(jobid)] = { source, destination, startedAt: now }
+        const pruned = Object.fromEntries(
+            Object.entries(jobs)
+                .sort(([, a], [, b]) => b.startedAt - a.startedAt)
+                .slice(0, rememberedJobsMaxEntries)
+        )
+        localStorage.setItem(rememberedJobsKey, JSON.stringify(pruned))
+    } catch {
+        // Labelling is best-effort; never fail a transfer over storage.
+    }
+}
+
+function getRememberedJob(jobid: number): RememberedJob | undefined {
+    const job = readRememberedJobs()[String(jobid)]
+    return job && Date.now() - job.startedAt < rememberedJobsMaxAgeMs ? job : undefined
+}
+
 function getText(value: unknown) {
     return typeof value === 'string' ? value.trim() : ''
 }
@@ -288,8 +334,9 @@ export async function fetchJobsSnapshot() {
         status: JobStatus
         index: number
     }): JobRow => {
-        const source = buildPathLabel(item.srcFs, item.name)
-        const destination = buildPathLabel(item.dstFs, item.name)
+        const remembered = getRememberedJob(jobid)
+        const source = buildPathLabel(remembered?.source ?? item.srcFs, item.name)
+        const destination = buildPathLabel(remembered?.destination ?? item.dstFs, item.name)
         const bytes = getNumber(item.bytes)
         const totalBytes = getNumber(item.size)
 
@@ -362,8 +409,9 @@ export async function fetchJobsSnapshot() {
         status: JobStatus
         index: number
     }): JobRow => {
-        const source = buildPathLabel(item.srcFs, item.name)
-        const destination = buildPathLabel(item.dstFs, item.name)
+        const remembered = getRememberedJob(jobid)
+        const source = buildPathLabel(remembered?.source ?? item.srcFs, item.name)
+        const destination = buildPathLabel(remembered?.destination ?? item.dstFs, item.name)
         const bytes = getNumber(item.bytes)
         const totalBytes = getNumber(item.size)
         const itemError = getText(item.error)
@@ -479,8 +527,9 @@ export async function fetchRunningOperations(): Promise<OperationSummary[]> {
                 await rclone('/core/stats', { body: { group: `job/${jobid}` } })
             )
             const first = stats.transferring[0]
-            const source = cleanFsLabel(getText(first?.srcFs))
-            const destination = cleanFsLabel(getText(first?.dstFs))
+            const remembered = getRememberedJob(jobid)
+            const source = remembered?.source || cleanFsLabel(getText(first?.srcFs))
+            const destination = remembered?.destination || cleanFsLabel(getText(first?.dstFs))
 
             return {
                 id: jobid,

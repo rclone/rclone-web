@@ -77,6 +77,23 @@ test('sorts running first, then failed, then finished newest first', async ({ pa
     }
 })
 
+test('on-the-fly remote hash is hidden in source and destination', async ({ page }) => {
+    await mockRc(page, {
+        transferring: [
+            {
+                ...running('active.bin'),
+                srcFs: '/mnt/c/video_monanet',
+                dstFs: ':sftp{92xHB}:/mnt/c/video_monanet',
+            },
+        ],
+    })
+    await page.goto(getTestEnv().appUrl + '/transfers')
+
+    const row = page.locator('tbody tr').first()
+    await expect(row).toContainText('sftp:/mnt/c/video_monanet/active.bin')
+    await expect(row).not.toContainText('92xHB')
+})
+
 test('stop sends the job id', async ({ page }) => {
     let stoppedJob: unknown = null
     await mockRc(page, { transferring: [running('active.bin')] }, (url, body) => {

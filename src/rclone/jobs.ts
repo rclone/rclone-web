@@ -27,6 +27,13 @@ export type JobRow = {
 
 const httpStatusPattern = /^\d{3}\s/
 
+// On-the-fly remotes report an internal hash suffix, e.g. ":sftp{92xHB}:/path"
+// or "remote{92xHB}:/path". The hash identifies the connection, not the
+// destination, so strip it before showing the path to the user.
+export function cleanFsLabel(fs: string) {
+    return fs.replace(/^:?([\w.-]+)\{[^}]*\}:/, '$1:')
+}
+
 function getText(value: unknown) {
     return typeof value === 'string' ? value.trim() : ''
 }
@@ -52,11 +59,12 @@ function normalizeJobGroupStats(stats: JobGroupStats | null | undefined) {
         totalTransfers: getNumber(stats?.totalTransfers),
         transferring: Array.isArray(stats?.transferring) ? stats.transferring : [],
         checking: Array.isArray(stats?.checking) ? stats.checking : [],
+        errors: getNumber(stats?.errors),
     }
 }
 
 function buildPathLabel(fs?: string, remote?: string, fallback?: string) {
-    const normalizedFs = getText(fs)
+    const normalizedFs = cleanFsLabel(getText(fs))
     const normalizedRemote = getText(remote)
     const normalizedFallback = getText(fallback)
 
@@ -441,4 +449,62 @@ export async function stopJob(jobid: number) {
     await rclone('/job/stop', {
         body: { jobid },
     })
+}
+
+export type OperationSummary = {
+    id: number
+    source: string
+    destination: string
+    bytes: number
+    totalBytes: number
+    progress: number
+    speedLabel: string
+    etaLabel: string
+    transfers: number
+    totalTransfers: number
+    errors: number
+}
+
+// One entry per running job, labelled with where it copies from and to,
+// instead of a bare count of operations. Source and destination come from
+// the job's own transfer stats, so jobs started outside the GUI (via the
+// RC API or CLI) are labelled too.
+export async function fetchRunningOperations(): Promise<OperationSummary[]> {
+    const jobList = await rclone('/job/list')
+    const runningIds = Array.isArray(jobList.runningIds) ? jobList.runningIds : []
+
+    const operations = await Promise.all(
+        runningIds.map(async (jobid) => {
+            const stats = normalizeJobGroupStats(
+                await rclone('/core/stats', { body: { group: `job/${jobid}` } })
+            )
+            const first = stats.transferring[0]
+            const source = cleanFsLabel(getText(first?.srcFs))
+            const destination = cleanFsLabel(getText(first?.dstFs))
+
+            return {
+                id: jobid,
+                source: source || '—',
+                destination: destination || '—',
+                bytes: stats.bytes,
+                totalBytes: stats.totalBytes,
+                progress: getProgressPercent({
+                    bytes: stats.bytes,
+                    totalBytes: stats.totalBytes,
+                    isFinished: false,
+                    isFailed: false,
+                }),
+                speedLabel: `${formatBytes(stats.speed)}/s`,
+                etaLabel: stats.eta !== null && stats.eta > 0 ? formatDuration(stats.eta) : '—',
+                transfers: stats.transfers,
+                totalTransfers: stats.totalTransfers,
+                errors: stats.errors,
+            }
+        })
+    )
+
+    // Internal RC calls also appear as running jobs; they have no
+    // transfers and no source or destination, so they are not operations
+    // the user started.
+    return operations.filter((operation) => operation.totalBytes > 0 || operation.source !== '—')
 }

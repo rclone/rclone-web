@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { composeFs, toRecord } from '@/components/OptionField'
+import { composeFs } from '@/components/OptionField'
 import { OptionGroupCard } from '@/components/OptionGroupCard'
 import { PageContent } from '@/components/PageContent'
 import { PageHeader } from '@/components/PageHeader'
@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useT } from '@/lib/i18n'
 import rclone from '@/rclone/client'
+import { optionValues } from '@/rclone/options'
 
 export function MountsNewPage() {
     const t = useT()
@@ -156,10 +157,10 @@ export function MountsNewPage() {
     const filterOptions = optionsInfoQuery.data?.filter ?? []
     const configOptions = optionsInfoQuery.data?.main ?? []
 
-    const mountInitialValues = toRecord(optionsGetQuery.data?.mount)
-    const vfsInitialValues = toRecord(optionsGetQuery.data?.vfs)
-    const filterInitialValues = toRecord(optionsGetQuery.data?.filter)
-    const configInitialValues = toRecord(optionsGetQuery.data?.main)
+    const mountInitialValues = optionValues(mountOptions, optionsGetQuery.data?.mount)
+    const vfsInitialValues = optionValues(vfsOptions, optionsGetQuery.data?.vfs)
+    const filterInitialValues = optionValues(filterOptions, optionsGetQuery.data?.filter)
+    const configInitialValues = optionValues(configOptions, optionsGetQuery.data?.main)
 
     const optionGroups = [
         {

@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useT } from '@/lib/i18n'
 import rclone from '@/rclone/client'
+import { optionValues } from '@/rclone/options'
 
 const SERVE_BLOCK_CANDIDATES = ['dlna', 'ftp', 'http', 'nfs', 'restic', 's3', 'sftp', 'webdav']
 
@@ -190,10 +191,10 @@ export function ServesNewPage() {
     const filterOptions = optionsInfoQuery.data?.filter ?? []
     const configOptions = optionsInfoQuery.data?.main ?? []
 
-    const serveInitialValues = serveType ? toRecord(optionsGetQuery.data?.[serveType]) : {}
-    const vfsInitialValues = toRecord(optionsGetQuery.data?.vfs)
-    const filterInitialValues = toRecord(optionsGetQuery.data?.filter)
-    const configInitialValues = toRecord(optionsGetQuery.data?.main)
+    const serveInitialValues = optionValues(serveOptions, optionsGetQuery.data?.[serveType])
+    const vfsInitialValues = optionValues(vfsOptions, optionsGetQuery.data?.vfs)
+    const filterInitialValues = optionValues(filterOptions, optionsGetQuery.data?.filter)
+    const configInitialValues = optionValues(configOptions, optionsGetQuery.data?.main)
 
     const retryFailedQueries = useCallback(() => {
         if (remotesQuery.isError) {

@@ -237,37 +237,22 @@ export function MountsNewPage() {
                 throw new Error(t('mountsNew.mountTypeRequiredError'))
             }
 
+            // Flat params keyed by Name are parsed like command-line flags
             const body: {
                 fs: string
                 mountPoint: string
                 mountType?: string
-                mountOpt?: Record<string, unknown>
-                vfsOpt?: Record<string, unknown>
-                _filter?: Record<string, unknown>
-                _config?: Record<string, unknown>
-            } = {
+            } & Record<string, unknown> = {
+                ...editedMount,
+                ...editedVfs,
+                ...editedFilter,
+                ...editedConfig,
                 fs: composeFs(normalizedRemoteName, sourceSubpath),
                 mountPoint: normalizedMountPoint,
             }
 
             if (normalizedMountType) {
                 body.mountType = normalizedMountType
-            }
-
-            if (Object.keys(editedMount).length > 0) {
-                body.mountOpt = editedMount
-            }
-
-            if (Object.keys(editedVfs).length > 0) {
-                body.vfsOpt = editedVfs
-            }
-
-            if (Object.keys(editedFilter).length > 0) {
-                body._filter = editedFilter
-            }
-
-            if (Object.keys(editedConfig).length > 0) {
-                body._config = editedConfig
             }
 
             await rclone('/mount/mount', { body })

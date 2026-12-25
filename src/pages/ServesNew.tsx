@@ -2,12 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-    composeFs,
-    normalizeText,
-    type OptionFieldOption,
-    toRecord,
-} from '@/components/OptionField'
+import { composeFs, normalizeText, toRecord } from '@/components/OptionField'
 import { OptionGroupCard } from '@/components/OptionGroupCard'
 import { PageContent } from '@/components/PageContent'
 import { PageHeader } from '@/components/PageHeader'
@@ -31,18 +26,6 @@ import rclone from '@/rclone/client'
 import { optionValues } from '@/rclone/options'
 
 const SERVE_BLOCK_CANDIDATES = ['dlna', 'ftp', 'http', 'nfs', 'restic', 's3', 'sftp', 'webdav']
-
-// The form keys values by FieldName (HTTP.ListenAddr), but /serve/start reads them by Name (addr)
-function toServeParams(
-    options: Array<Pick<OptionFieldOption, 'Name' | 'FieldName'>>,
-    values: Record<string, unknown>
-) {
-    return Object.fromEntries(
-        options
-            .filter((option) => Object.hasOwn(values, option.FieldName))
-            .map((option) => [option.Name, values[option.FieldName]])
-    )
-}
 
 export function ServesNewPage() {
     const t = useT()
@@ -218,35 +201,21 @@ export function ServesNewPage() {
         mutationFn: async () => {
             const normalizedRemoteName = remoteName.trim()
             const normalizedServeType = serveType.trim()
-            const addrField = serveOptions.find((option) => option.Name === 'addr')?.FieldName
-            const serveAddr = addrField
-                ? normalizeText(editedServe[addrField] ?? serveInitialValues[addrField]).trim()
-                : ''
+            const serveAddr = normalizeText(editedServe.addr ?? serveInitialValues.addr).trim()
 
             if (!normalizedRemoteName || !normalizedServeType || !serveAddr) {
                 throw new Error(t('servesNew.requiredFields'))
             }
 
-            const body: {
-                type: string
-                fs: string
-                addr: string
-                _filter?: Record<string, unknown>
-                _config?: Record<string, unknown>
-            } & Record<string, unknown> = {
-                ...toServeParams(serveOptions, editedServe),
-                ...toServeParams(vfsOptions, editedVfs),
+            // Flat params keyed by Name are parsed like command-line flags
+            const body = {
+                ...editedServe,
+                ...editedVfs,
+                ...editedFilter,
+                ...editedConfig,
                 type: normalizedServeType,
                 fs: composeFs(normalizedRemoteName, sourceSubpath),
                 addr: serveAddr,
-            }
-
-            if (Object.keys(editedFilter).length > 0) {
-                body._filter = editedFilter
-            }
-
-            if (Object.keys(editedConfig).length > 0) {
-                body._config = editedConfig
             }
 
             return await rclone('/serve/start', { body })

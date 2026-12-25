@@ -121,12 +121,12 @@ function formatValue(type: string | null | undefined, value: unknown) {
 
 // Current values from /options/get, written as they would be on the command line
 export function optionValues(
-    options: Array<Pick<OptionFieldOption, 'FieldName' | 'Type'>>,
+    options: Array<Pick<OptionFieldOption, 'Name' | 'FieldName' | 'Type'>>,
     block: unknown
 ): Record<string, string | boolean> {
     return Object.fromEntries(
         options.map((option) => [
-            option.FieldName,
+            option.Name,
             formatValue(option.Type, fieldValue(block, option.FieldName)),
         ])
     )

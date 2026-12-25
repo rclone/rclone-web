@@ -69,21 +69,14 @@ export function OptionGroupCard({
     const changedCount = Object.keys(editedValues).length
 
     function handleChange(option: OptionFieldOption, nextValue: unknown) {
-        if (typeof nextValue === 'string' && nextValue.trim() !== '') {
-            const num = Number(nextValue)
-            if (!Number.isNaN(num)) {
-                nextValue = num
-            }
-        }
-
-        const initialValue = initialValues[option.FieldName]
+        const initialValue = initialValues[option.Name]
         const matchesInitial =
             option.Type === 'bool'
                 ? normalizeBoolean(nextValue) === normalizeBoolean(initialValue)
                 : normalizeText(nextValue) === normalizeText(initialValue)
 
         setEditedValues((previous) =>
-            upsertEditedValue(previous, option.FieldName, matchesInitial ? undefined : nextValue)
+            upsertEditedValue(previous, option.Name, matchesInitial ? undefined : nextValue)
         )
     }
 
@@ -110,9 +103,9 @@ export function OptionGroupCard({
                                 key={option.Name}
                                 option={option}
                                 value={
-                                    editedValues[option.FieldName] !== undefined
-                                        ? editedValues[option.FieldName]
-                                        : initialValues[option.FieldName]
+                                    editedValues[option.Name] !== undefined
+                                        ? editedValues[option.Name]
+                                        : initialValues[option.Name]
                                 }
                                 onChange={(nextValue) => handleChange(option, nextValue)}
                             />
@@ -137,9 +130,9 @@ export function OptionGroupCard({
                                             key={option.Name}
                                             option={option}
                                             value={
-                                                editedValues[option.FieldName] !== undefined
-                                                    ? editedValues[option.FieldName]
-                                                    : initialValues[option.FieldName]
+                                                editedValues[option.Name] !== undefined
+                                                    ? editedValues[option.Name]
+                                                    : initialValues[option.Name]
                                             }
                                             onChange={(nextValue) =>
                                                 handleChange(option, nextValue)

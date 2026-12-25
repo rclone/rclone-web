@@ -2,7 +2,12 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { composeFs, normalizeText, toRecord } from '@/components/OptionField'
+import {
+    composeFs,
+    normalizeText,
+    type OptionFieldOption,
+    toRecord,
+} from '@/components/OptionField'
 import { OptionGroupCard } from '@/components/OptionGroupCard'
 import { PageContent } from '@/components/PageContent'
 import { PageHeader } from '@/components/PageHeader'
@@ -25,6 +30,18 @@ import { useT } from '@/lib/i18n'
 import rclone from '@/rclone/client'
 
 const SERVE_BLOCK_CANDIDATES = ['dlna', 'ftp', 'http', 'nfs', 'restic', 's3', 'sftp', 'webdav']
+
+// The form keys values by FieldName (HTTP.ListenAddr), but /serve/start reads them by Name (addr)
+function toServeParams(
+    options: Array<Pick<OptionFieldOption, 'Name' | 'FieldName'>>,
+    values: Record<string, unknown>
+) {
+    return Object.fromEntries(
+        options
+            .filter((option) => Object.hasOwn(values, option.FieldName))
+            .map((option) => [option.Name, values[option.FieldName]])
+    )
+}
 
 export function ServesNewPage() {
     const t = useT()
@@ -196,16 +213,14 @@ export function ServesNewPage() {
         }
     }, [optionsGetQuery, optionsInfoQuery, remotesQuery, serveTypesQuery])
 
-    const resolvedServeValues = useMemo(
-        () => ({ ...serveInitialValues, ...editedServe }),
-        [editedServe, serveInitialValues]
-    )
-
     const serveMutation = useMutation({
         mutationFn: async () => {
             const normalizedRemoteName = remoteName.trim()
             const normalizedServeType = serveType.trim()
-            const serveAddr = normalizeText(resolvedServeValues.addr).trim()
+            const addrField = serveOptions.find((option) => option.Name === 'addr')?.FieldName
+            const serveAddr = addrField
+                ? normalizeText(editedServe[addrField] ?? serveInitialValues[addrField]).trim()
+                : ''
 
             if (!normalizedRemoteName || !normalizedServeType || !serveAddr) {
                 throw new Error(t('servesNew.requiredFields'))
@@ -218,21 +233,11 @@ export function ServesNewPage() {
                 _filter?: Record<string, unknown>
                 _config?: Record<string, unknown>
             } & Record<string, unknown> = {
+                ...toServeParams(serveOptions, editedServe),
+                ...toServeParams(vfsOptions, editedVfs),
                 type: normalizedServeType,
                 fs: composeFs(normalizedRemoteName, sourceSubpath),
                 addr: serveAddr,
-            }
-
-            const serveExtraOptions = Object.fromEntries(
-                Object.entries(editedServe).filter(([key]) => key !== 'addr')
-            )
-
-            for (const [key, value] of Object.entries(serveExtraOptions)) {
-                body[key] = value
-            }
-
-            for (const [key, value] of Object.entries(editedVfs)) {
-                body[key] = value
             }
 
             if (Object.keys(editedFilter).length > 0) {

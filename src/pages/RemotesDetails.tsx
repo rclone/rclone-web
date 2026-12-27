@@ -78,6 +78,7 @@ import { useT } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/ui'
 import rclone, { rcloneAsync } from '@/rclone/client'
+import { rememberJob } from '@/rclone/jobs'
 import { fetchLocalUsage, fetchRemotesList, fetchRemoteUsage } from '@/rclone/usage'
 
 const IMAGE_EXTS = new Set([
@@ -334,6 +335,7 @@ async function transferItem(
 
         const jobid = result.jobid
         if (!jobid) throw new Error('No job ID returned')
+        rememberJob(jobid, syncBody.srcFs, syncBody.dstFs)
 
         await new Promise((resolve) => setTimeout(resolve, 1000))
         const status = await rclone('/job/status', {
@@ -361,6 +363,7 @@ async function transferItem(
 
     const jobid = result.jobid
     if (!jobid) throw new Error('No job ID returned')
+    rememberJob(jobid, fileBody.srcFs, fileBody.dstFs)
 
     await new Promise((resolve) => setTimeout(resolve, 1000))
     const status = await rclone('/job/status', {

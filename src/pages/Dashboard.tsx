@@ -20,6 +20,7 @@ import { PageWrapper } from '@/components/PageWrapper'
 import { RefreshButton } from '@/components/RefreshButton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatBytes, formatDuration, formatTime } from '@/lib/format'
@@ -27,7 +28,7 @@ import { type TranslationKey, t as tStandalone, useT } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/ui'
 import rclone from '@/rclone/client'
-import { fetchJobsSnapshot, type JobRow } from '@/rclone/jobs'
+import { fetchJobsSnapshot, fetchRunningOperations, type JobRow } from '@/rclone/jobs'
 import {
     fetchRemotesList,
     fetchRemoteUsage,
@@ -97,6 +98,11 @@ export function DashboardPage() {
         queryFn: fetchJobsSnapshot,
         refetchInterval: 3000,
     })
+    const operationsQuery = useQuery({
+        queryKey: ['operations'],
+        queryFn: fetchRunningOperations,
+        refetchInterval: 3000,
+    })
     const globalStatsQuery = useQuery({
         queryKey: ['core', 'stats'],
         queryFn: async () => await rclone('/core/stats'),
@@ -138,6 +144,7 @@ export function DashboardPage() {
         })
     }, [servesQuery.data])
     const jobs = useMemo(() => jobsQuery.data ?? [], [jobsQuery.data])
+    const operations = useMemo(() => operationsQuery.data ?? [], [operationsQuery.data])
     const globalStats = useMemo(() => globalStatsQuery.data, [globalStatsQuery.data])
     const lastError = typeof globalStats?.lastError === 'string' ? globalStats.lastError.trim() : ''
     const lastErrorJob = useMemo(() => getLastErrorJob(jobs, lastError), [jobs, lastError])
@@ -294,6 +301,50 @@ export function DashboardPage() {
                             />
                         )}
                     </section>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('dashboard.runningOperations')}</CardTitle>
+                            <CardDescription>
+                                {t('dashboard.runningOperationsDescription')}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {operations.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">
+                                    {t('dashboard.noRunningOperations')}
+                                </p>
+                            ) : (
+                                operations.map((operation) => (
+                                    <div key={operation.id} className="space-y-2">
+                                        <p className="text-sm font-medium break-all">
+                                            {operation.source} {'\u2192'} {operation.destination}
+                                        </p>
+                                        <Progress value={operation.progress} />
+                                        <p className="text-xs text-muted-foreground tabular-nums">
+                                            {t('dashboard.operationProgress', {
+                                                done: formatBytes(operation.bytes),
+                                                total: formatBytes(operation.totalBytes),
+                                                percent: operation.progress,
+                                            })}
+                                            {' \u00b7 '}
+                                            {operation.speedLabel}
+                                            {' \u00b7 ETA '}
+                                            {operation.etaLabel}
+                                            {' \u00b7 '}
+                                            {t('dashboard.operationFiles', {
+                                                done: operation.transfers,
+                                                total: operation.totalTransfers,
+                                            })}
+                                            {operation.errors > 0
+                                                ? ` \u00b7 ${t('dashboard.errors')}: ${operation.errors}`
+                                                : ''}
+                                        </p>
+                                    </div>
+                                ))
+                            )}
+                        </CardContent>
+                    </Card>
 
                     <section className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
                         <Card className="h-full">

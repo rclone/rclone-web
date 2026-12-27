@@ -27,6 +27,59 @@ export type JobRow = {
 
 const httpStatusPattern = /^\d{3}\s/
 
+// On-the-fly remotes report an internal hash suffix, e.g. ":sftp{92xHB}:/path"
+// or "remote{92xHB}:/path". The hash identifies the connection, not the
+// destination, so strip it before showing the path to the user.
+export function cleanFsLabel(fs: string) {
+    return fs.replace(/^:?([\w.-]+)\{[^}]*\}:/, '$1:')
+}
+
+// The RC API does not report where a job was started from, and for
+// on-the-fly remotes (e.g. :sftp,host=example.com:/path) the stats only
+// carry an internal hash, never the host. So remember the source and
+// destination exactly as entered in this GUI, keyed by job id, and use
+// them to label the operation. Jobs started outside the GUI have no
+// remembered label and fall back to the cleaned stats paths.
+type RememberedJob = { source: string; destination: string; startedAt: number }
+
+const rememberedJobsKey = 'rclone-remembered-jobs'
+const rememberedJobsMaxAgeMs = 7 * 24 * 60 * 60 * 1000
+const rememberedJobsMaxEntries = 50
+
+function readRememberedJobs(): Record<string, RememberedJob> {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(rememberedJobsKey) ?? '{}')
+        return parsed && typeof parsed === 'object' ? (parsed as Record<string, RememberedJob>) : {}
+    } catch {
+        return {}
+    }
+}
+
+export function rememberJob(jobid: number, source: string, destination: string) {
+    try {
+        const now = Date.now()
+        const jobs = Object.fromEntries(
+            Object.entries(readRememberedJobs()).filter(
+                ([, job]) => now - job.startedAt < rememberedJobsMaxAgeMs
+            )
+        )
+        jobs[String(jobid)] = { source, destination, startedAt: now }
+        const pruned = Object.fromEntries(
+            Object.entries(jobs)
+                .sort(([, a], [, b]) => b.startedAt - a.startedAt)
+                .slice(0, rememberedJobsMaxEntries)
+        )
+        localStorage.setItem(rememberedJobsKey, JSON.stringify(pruned))
+    } catch {
+        // Labelling is best-effort; never fail a transfer over storage.
+    }
+}
+
+function getRememberedJob(jobid: number): RememberedJob | undefined {
+    const job = readRememberedJobs()[String(jobid)]
+    return job && Date.now() - job.startedAt < rememberedJobsMaxAgeMs ? job : undefined
+}
+
 function getText(value: unknown) {
     return typeof value === 'string' ? value.trim() : ''
 }
@@ -52,11 +105,12 @@ function normalizeJobGroupStats(stats: JobGroupStats | null | undefined) {
         totalTransfers: getNumber(stats?.totalTransfers),
         transferring: Array.isArray(stats?.transferring) ? stats.transferring : [],
         checking: Array.isArray(stats?.checking) ? stats.checking : [],
+        errors: getNumber(stats?.errors),
     }
 }
 
 function buildPathLabel(fs?: string, remote?: string, fallback?: string) {
-    const normalizedFs = getText(fs)
+    const normalizedFs = cleanFsLabel(getText(fs))
     const normalizedRemote = getText(remote)
     const normalizedFallback = getText(fallback)
 
@@ -280,8 +334,9 @@ export async function fetchJobsSnapshot() {
         status: JobStatus
         index: number
     }): JobRow => {
-        const source = buildPathLabel(item.srcFs, item.name)
-        const destination = buildPathLabel(item.dstFs, item.name)
+        const remembered = getRememberedJob(jobid)
+        const source = buildPathLabel(remembered?.source ?? item.srcFs, item.name)
+        const destination = buildPathLabel(remembered?.destination ?? item.dstFs, item.name)
         const bytes = getNumber(item.bytes)
         const totalBytes = getNumber(item.size)
 
@@ -354,8 +409,9 @@ export async function fetchJobsSnapshot() {
         status: JobStatus
         index: number
     }): JobRow => {
-        const source = buildPathLabel(item.srcFs, item.name)
-        const destination = buildPathLabel(item.dstFs, item.name)
+        const remembered = getRememberedJob(jobid)
+        const source = buildPathLabel(remembered?.source ?? item.srcFs, item.name)
+        const destination = buildPathLabel(remembered?.destination ?? item.dstFs, item.name)
         const bytes = getNumber(item.bytes)
         const totalBytes = getNumber(item.size)
         const itemError = getText(item.error)
@@ -441,4 +497,63 @@ export async function stopJob(jobid: number) {
     await rclone('/job/stop', {
         body: { jobid },
     })
+}
+
+export type OperationSummary = {
+    id: number
+    source: string
+    destination: string
+    bytes: number
+    totalBytes: number
+    progress: number
+    speedLabel: string
+    etaLabel: string
+    transfers: number
+    totalTransfers: number
+    errors: number
+}
+
+// One entry per running job, labelled with where it copies from and to,
+// instead of a bare count of operations. Source and destination come from
+// the job's own transfer stats, so jobs started outside the GUI (via the
+// RC API or CLI) are labelled too.
+export async function fetchRunningOperations(): Promise<OperationSummary[]> {
+    const jobList = await rclone('/job/list')
+    const runningIds = Array.isArray(jobList.runningIds) ? jobList.runningIds : []
+
+    const operations = await Promise.all(
+        runningIds.map(async (jobid) => {
+            const stats = normalizeJobGroupStats(
+                await rclone('/core/stats', { body: { group: `job/${jobid}` } })
+            )
+            const first = stats.transferring[0]
+            const remembered = getRememberedJob(jobid)
+            const source = remembered?.source || cleanFsLabel(getText(first?.srcFs))
+            const destination = remembered?.destination || cleanFsLabel(getText(first?.dstFs))
+
+            return {
+                id: jobid,
+                source: source || '—',
+                destination: destination || '—',
+                bytes: stats.bytes,
+                totalBytes: stats.totalBytes,
+                progress: getProgressPercent({
+                    bytes: stats.bytes,
+                    totalBytes: stats.totalBytes,
+                    isFinished: false,
+                    isFailed: false,
+                }),
+                speedLabel: `${formatBytes(stats.speed)}/s`,
+                etaLabel: stats.eta !== null && stats.eta > 0 ? formatDuration(stats.eta) : '—',
+                transfers: stats.transfers,
+                totalTransfers: stats.totalTransfers,
+                errors: stats.errors,
+            }
+        })
+    )
+
+    // Internal RC calls also appear as running jobs; they have no
+    // transfers and no source or destination, so they are not operations
+    // the user started.
+    return operations.filter((operation) => operation.totalBytes > 0 || operation.source !== '—')
 }
